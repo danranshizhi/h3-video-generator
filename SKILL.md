@@ -14,7 +14,7 @@ Invoke this skill when the user provides:
 - **Required**: A prompt describing the desired video content (in any language, will be rewritten to H3 spec)
 - **Required**: A ComfyUI cloud address with `mgat` token (e.g. `http://183.222.230.12:58086?mgat=xxx`)
 - **Optional**: One or more images via any of these methods:
-  - Local file path (e.g. `C:\Users\xaj\Desktop\photo.png`)
+  - Local file path (e.g. `C:\Users\<username>\Desktop\photo.png`)
   - Cloud-uploaded image (user attaches image in chat; platform provides temporary CDN URL)
   - Remote URL (e.g. `https://example.com/photo.png`)
 - **Optional**: Duration in seconds (default: 8s, range 5-10s)
@@ -78,7 +78,7 @@ If ANY image indicator is detected in Step 0.1, attempt to retrieve the image:
 When you detect an image but cannot retrieve its file path:
 1. Explicitly state: "I detected you uploaded/attached an image, but I cannot access its file path."
 2. Ask the user to provide:
-   - The local file path (e.g., `C:\Users\xaj\Desktop\image.png`), OR
+   - The local file path (e.g., `C:\Users\<username>\Desktop\image.png`), OR
    - A public URL to the image
 3. **Wait for user response before proceeding** - DO NOT default to T2VA
 
@@ -102,7 +102,7 @@ Images may come from different sources. Handle each type appropriately before up
 
 ### Type 1: Local File Path (Local IDE / Trae)
 
-The user provides an absolute local path like `C:\Users\xaj\Desktop\image.png`.
+The user provides an absolute local path like `C:\Users\<username>\Desktop\image.png`.
 
 ```powershell
 # Verify file exists and read bytes
@@ -165,7 +165,7 @@ $comfyFileName = $uploadResp.name  # Use this in the workflow
 
 **Scenario A - Image detected in chat but path not accessible (Local IDE)**:
 1. Tell the user: "I can see you uploaded an image, but I cannot access its file path directly."
-2. Ask user to provide the file's local path (e.g., `C:\Users\xaj\Desktop\image.png`)
+2. Ask user to provide the file's local path (e.g., `C:\Users\<username>\Desktop\image.png`)
 3. Suggest saving the image to the project directory or a known location
 4. **NEVER silently fall back to T2VA** - always ask the user first
 
@@ -449,7 +449,7 @@ AI: 视频已生成：output_camp_10s_720p.mp4 (3.2 MB, 1280x736)
 ### Session 3: I2VA with Custom Resolution (Local Path)
 
 ```
-User: 提示词：透明游戏鼠标产品展示；图片：C:\Users\xaj\Desktop\mouse.png；输出：1080p 10s
+User: 提示词：透明游戏鼠标产品展示；图片：C:\Users\<username>\Desktop\mouse.png；输出：1080p 10s
 ComfyUI：http://...?mgat=xxx
 AI: [Establishes session]
     [Reads local file, uploads mouse.png to ComfyUI via -WebSession $session]
@@ -521,4 +521,6 @@ Shell("powershell -File run.ps1")
 
 ## Installation
 
-See [install.ps1](install.ps1) (Windows) or [install.sh](install.sh) (Linux/macOS).
+```bash
+npx skills add danranshizhi/h3-video-generator --yes
+```

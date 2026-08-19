@@ -6,23 +6,15 @@ A composite skill that auto-routes between T2VA / I2VA / Ref2VA based on user-pr
 
 ### Install
 
-```powershell
-# Windows (local)
-.\install.ps1
-
-# Windows (remote, after publishing to GitHub)
-iex (iwr -UseBasicParsing https://raw.githubusercontent.com/danranshizhi/h3-video-generator/main/install.ps1)
-```
-
 ```bash
-# Linux/macOS (local)
-./install.sh
+# From GitHub
+npx skills add danranshizhi/h3-video-generator --yes
 
-# Linux/macOS (remote)
-curl -fsSL https://raw.githubusercontent.com/danranshizhi/h3-video-generator/main/install.sh | bash
+# Or from local path (for development)
+npx skills add file:///path/to/h3-video-generator --yes
 ```
 
-Default install path: `~/.trae-cn/skills/h3-video-generator/`
+Default install paths: `~/.agents/skills/h3-video-generator/`
 
 ### Usage
 
@@ -65,8 +57,8 @@ ComfyUI地址：http://...?mgat=xxx
 h3-video-generator/
 ├── SKILL.md                # Main skill doc (frontmatter + routing + execution flow)
 ├── README.md               # This file
-├── install.ps1             # Windows installer
-├── install.sh              # Linux/macOS installer
+├── install.ps1             # [Optional] Legacy Windows installer
+├── install.sh              # [Optional] Legacy Linux/macOS installer
 ├── workflows/              # ComfyUI workflow JSON templates
 │   ├── t2va.json           # MiniMaxH3ImageToVideo without first_frame (pure T2VA)
 │   ├── i2va.json           # MiniMaxH3ImageToVideo with first_frame (I2VA)
