@@ -11,7 +11,7 @@ A composite skill that auto-routes between T2VA / I2VA / Ref2VA based on user-pr
 .\install.ps1
 
 # Windows (remote, after publishing to GitHub)
-iex (iwr -UseBasicParsing https://raw.githubusercontent.com/<user>/h3-video-generator/main/install.ps1)
+iex (iwr -UseBasicParsing https://raw.githubusercontent.com/danranshizhi/h3-video-generator/main/install.ps1)
 ```
 
 ```bash
@@ -19,7 +19,7 @@ iex (iwr -UseBasicParsing https://raw.githubusercontent.com/<user>/h3-video-gene
 ./install.sh
 
 # Linux/macOS (remote)
-curl -fsSL https://raw.githubusercontent.com/<user>/h3-video-generator/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/danranshizhi/h3-video-generator/main/install.sh | bash
 ```
 
 Default install path: `~/.trae-cn/skills/h3-video-generator/`
