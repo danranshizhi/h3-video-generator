@@ -36,6 +36,19 @@ User input →
 - If the user labels a single image as "首帧" / "开场画面" / "first frame" → I2VA (default)
 - If unsure, ask the user to clarify, defaulting to I2VA
 
+## Security Notice
+
+### ⚠️ Security Boundaries
+
+This skill handles sensitive operations (local file access, image upload, authenticated API calls). AI agents MUST respect these boundaries:
+
+1. **No directory scanning**: Never auto-scan `%TEMP%`, `%LOCALAPPDATA%`, desktop, downloads, or other system directories for images. Only process files the user **explicitly specifies** by path or attaches in chat.
+2. **HTTPS recommended**: When the user provides an `http://` ComfyUI URL, warn: "HTTP connection detected. Your mgat token and session cookie could be intercepted. Consider using HTTPS if available."
+3. **Host awareness**: Report the target host before submitting: "Submitting to ComfyUI at {host} — confirm this is your intended server."
+4. **No credential persistence**: Never log, store, or echo `mgat` tokens or session cookies.
+
+---
+
 ## Mandatory Image Detection Protocol (MUST DO BEFORE EVERYTHING ELSE)
 
 > **This step is NON-NEGOTIABLE. You CANNOT skip this step even if the user did NOT explicitly mention images.**
@@ -49,19 +62,18 @@ User input →
 3. **File paths**: Does the message contain an image file path (`.png`, `.jpg`, `.jpeg`, `.webp`)?
 4. **URLs**: Does the message contain any image URL?
 
-### Step 0.2: Attempt Image Retrieval
+### Step 0.2: Retrieve Image Only from User-Provided Sources
 
-If ANY image indicator is detected in Step 0.1, attempt to retrieve the image:
+If ANY image indicator is detected in Step 0.1, retrieve the image **only** from user-provided sources:
 
-**For local IDE (Trae):**
+**For local IDE (Trae) — STRICT MODE:**
 ```
-1. Search temp directories for recently modified image files:
-   - %TEMP%\*, %LOCALAPPDATA%\*, desktop, downloads
-   - Filter: files modified in last 60 minutes, size > 50KB
-2. Search Trae cache directories for recently saved images
-3. If found candidate files, read and verify them
-4. If verified, use the file path
-5. If NOT found → go to Step 0.3 (ASK USER)
+1. If user provided an explicit file path → verify file exists and read it
+2. If user uploaded an image in chat → retrieve via platform-provided method
+   - Check for temporary file path provided by the IDE
+   - Check for Trae cache directories for recent saves (LIMITED to the last session)
+3. NEVER auto-scan %TEMP%, %LOCALAPPDATA%, desktop, downloads, or other system directories
+4. If image cannot be retrieved → go to Step 0.3 (ASK USER)
 ```
 
 **For cloud platforms (豆包/Doubao/Web):**
@@ -209,6 +221,21 @@ Rewrite the user's raw prompt into H3-compliant form. For ComfyUI's single-strin
 ### Step 2: Establish Session (Cookie Authentication)
 
 **CRITICAL**: Do this BEFORE any API calls (including image upload). The cloud platform uses **cookie-based session authentication**, NOT URL parameter auth. The `mgat` token in the URL is used only ONCE to establish a session cookie.
+
+#### 2a. Pre-Flight Security Check
+
+Before establishing a session, perform these checks:
+
+```
+1. PROTOCOL CHECK: Does base_url use HTTPS?
+   - If http:// → WARN user: "HTTP connection detected. Your mgat token and session cookie could be intercepted. Consider using HTTPS if available."
+   - If https:// → OK, proceed
+2. HOST REPORT: Inform user of target host:
+   - "Target ComfyUI host: {hostname}:{port} — confirm this is your intended server."
+3. CREDENTIAL SANITIZATION: Never include full mgat token in logs or echo output
+```
+
+#### 2b. Establish Session
 
 ```powershell
 Invoke-WebRequest -Uri "{base_url}/?mgat={mgat}" -SessionVariable session

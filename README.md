@@ -57,8 +57,6 @@ ComfyUI地址：http://...?mgat=xxx
 h3-video-generator/
 ├── SKILL.md                # Main skill doc (frontmatter + routing + execution flow)
 ├── README.md               # This file
-├── install.ps1             # [Optional] Legacy Windows installer
-├── install.sh              # [Optional] Legacy Linux/macOS installer
 ├── workflows/              # ComfyUI workflow JSON templates
 │   ├── t2va.json           # MiniMaxH3ImageToVideo without first_frame (pure T2VA)
 │   ├── i2va.json           # MiniMaxH3ImageToVideo with first_frame (I2VA)
