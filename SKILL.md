@@ -13,10 +13,11 @@ Invoke this skill when the user provides:
 
 - **Required**: A prompt describing the desired video content (in any language, will be rewritten to H3 spec)
 - **Required**: A ComfyUI cloud address with `mgat` token (e.g. `http://183.222.230.12:58086?mgat=xxx`)
-- **Optional**: One or more images via any of these methods:
-  - Local file path (e.g. `C:\Users\<username>\Desktop\photo.png`)
+- **Optional**: One or more images via chat interaction:
+  - **@图片引用 (Recommended)**: User uploads images in chat and references them with `@图片1`, `@图片2`, etc. in the prompt.
   - Cloud-uploaded image (user attaches image in chat; platform provides temporary CDN URL)
   - Remote URL (e.g. `https://example.com/photo.png`)
+  - Local file path (e.g. `C:\Users\<username>\Desktop\photo.png`) - only if explicitly provided
 - **Optional**: Duration in seconds (default: 8s, range 5-10s)
 - **Optional**: Resolution (e.g. "720p", "1080p", "480p", "1:1", "9:16 vertical")
 
@@ -34,6 +35,7 @@ User input →
 **Ambiguity handling**:
 - If the user labels a single image as "主角参考" / "人物参考" / "character reference" → use Ref2VA instead (load it into `ref_image_0` only)
 - If the user labels a single image as "首帧" / "开场画面" / "first frame" → I2VA (default)
+- For @图片 references, support inline labels: `@图片1(主角参考)` or `@图片2(反派参考)` to indicate role
 - If unsure, ask the user to clarify, defaulting to I2VA
 
 ## Security Notice
@@ -57,14 +59,26 @@ This skill handles sensitive operations (local file access, image upload, authen
 ### Step 0.1: Inspect User Message for Images
 
 **Check for ALL of the following image indicators:**
-1. **Visual attachments**: Does the user's message contain any image (thumbnail, attachment, inline image)?
-2. **Explicit mentions**: Did the user say "这张图" / "参考图" / "上传的图片" / "this image" / "reference image"?
-3. **File paths**: Does the message contain an image file path (`.png`, `.jpg`, `.jpeg`, `.webp`)?
+1. **@图片 references**: Does the prompt contain `@图片1`, `@图片2`, etc.? (This is the primary method)
+2. **Visual attachments**: Does the user's message contain any image (thumbnail, attachment, inline image)?
+3. **Explicit mentions**: Did the user say "这张图" / "参考图" / "上传的图片" / "this image" / "reference image"?
 4. **URLs**: Does the message contain any image URL?
+5. **File paths**: Does the message contain an image file path (`.png`, `.jpg`, `.jpeg`, `.webp`)? (Less common)
 
-### Step 0.2: Retrieve Image Only from User-Provided Sources
+### Step 0.2: Retrieve Image from @图片 References or User-Provided Sources
 
-If ANY image indicator is detected in Step 0.1, retrieve the image **only** from user-provided sources:
+If `@图片N` references are found, map them to the images the user uploaded in the current conversation.
+
+**For @图片引用 (Primary Method):**
+```
+1. Count the number of @图片 references (e.g., @图片1, @图片2 = 2 images)
+2. Retrieve the corresponding images from the conversation context (the images the user just uploaded)
+3. The images should be accessible via the platform's temporary file path or CDN URL
+4. Map @图片1 to the first uploaded image, @图片2 to the second, etc.
+5. If the user uploaded more images than @图片 references, use the @图片 references to determine which ones to use (default: use all)
+```
+
+If no `@图片N` references, fall back to other methods:
 
 **For local IDE (Trae) — STRICT MODE:**
 ```
@@ -88,8 +102,9 @@ If ANY image indicator is detected in Step 0.1, retrieve the image **only** from
 > **DO NOT silently fall back to T2VA when images are detected but not accessible.**
 
 When you detect an image but cannot retrieve its file path:
-1. Explicitly state: "I detected you uploaded/attached an image, but I cannot access its file path."
+1. Explicitly state: "I detected your @图片 references or uploaded images, but I cannot access their file paths."
 2. Ask the user to provide:
+   - Re-upload the images in chat, OR
    - The local file path (e.g., `C:\Users\<username>\Desktop\image.png`), OR
    - A public URL to the image
 3. **Wait for user response before proceeding** - DO NOT default to T2VA
@@ -103,14 +118,30 @@ Only after successfully completing Steps 0.1-0.3:
 
 ### Anti-Patterns (FORBIDDEN)
 
-- ❌ "No images detected" when the user clearly uploaded an image
+- ❌ "No images detected" when the user clearly uploaded an image or used @图片 references
 - ❌ Silently falling back to T2VA without asking
 - ❌ Skipping image check because "the user didn't mention images"
+- ❌ Ignoring @图片 references as valid image indicators
 - ❌ Counting only explicitly provided file paths as images
 
 ## Image Source Handling
 
 Images may come from different sources. Handle each type appropriately before uploading to ComfyUI.
+
+### Type 0: @图片引用 (Primary - Recommended)
+
+The user uploads images and references them with `@图片1`, `@图片2`, etc. in the prompt.
+This is the most natural interaction pattern. The images are already in the conversation context.
+
+**Detection**: Look for `@图片` followed by a number in the user's message.
+
+```powershell
+# The platform provides temporary paths or URLs for uploaded images
+# Map @图片1 to the first uploaded image, @图片2 to the second, etc.
+# These are usually in a temp directory or accessible via CDN
+$imgBytes = [System.IO.File]::ReadAllBytes($platformProvidedPath)
+$fileName = [System.IO.Path]::GetFileName($platformProvidedPath)
+```
 
 ### Type 1: Local File Path (Local IDE / Trae)
 
@@ -175,27 +206,35 @@ $comfyFileName = $uploadResp.name  # Use this in the workflow
 
 ### Fallback: When Image Cannot Be Retrieved
 
-**Scenario A - Image detected in chat but path not accessible (Local IDE)**:
+**Scenario A - @图片引用 detected but images not accessible**:
+1. Tell the user: "I detected your @图片 references, but I cannot access the uploaded images."
+2. Ask user to:
+   - Re-upload the images in chat, OR
+   - Provide the file's local path (e.g., `C:\Users\<username>\Desktop\image.png`), OR
+   - Provide a public URL to the image
+3. **NEVER silently fall back to T2VA** - always ask the user first
+
+**Scenario B - Image detected in chat but path not accessible (Local IDE)**:
 1. Tell the user: "I can see you uploaded an image, but I cannot access its file path directly."
 2. Ask user to provide the file's local path (e.g., `C:\Users\<username>\Desktop\image.png`)
 3. Suggest saving the image to the project directory or a known location
 4. **NEVER silently fall back to T2VA** - always ask the user first
 
-**Scenario B - Local file path not found**: The user provides a path but file doesn't exist.
+**Scenario C - Local file path not found**: The user provides a path but file doesn't exist.
 1. Tell the user the file was not found at the given path
 2. Ask them to verify the path or provide a different image location
-3. Suggest: "You can also drag the image into the chat and I'll handle it"
+3. Suggest: "You can also drag the image into the chat and use @图片1 reference"
 
-**Scenario C - Cloud Platform (豆包/Doubao)**: The uploaded image CDN URL is not accessible.
+**Scenario D - Cloud Platform (豆包/Doubao)**: The uploaded image CDN URL is not accessible.
 1. Inform the user the uploaded image couldn't be retrieved
 2. Ask them to try uploading again or provide a direct URL
 3. As last resort, fall back to T2VA mode (no image) and let user know
 
-**Scenario D - Remote URL**: The provided URL returns 404 or times out.
+**Scenario E - Remote URL**: The provided URL returns 404 or times out.
 1. Report the URL was inaccessible
 2. Ask user to verify the URL or provide an alternative
 
-**Scenario E - Multiple images**: One image fails but others succeed.
+**Scenario F - Multiple images**: One image fails but others succeed.
 1. Skip the failed image and continue with successful ones
 2. Adjust mode routing (e.g., if 2 images but 1 fails, downgrade from Ref2VA to I2VA)
 3. Inform the user which image(s) failed
@@ -217,6 +256,8 @@ Rewrite the user's raw prompt into H3-compliant form. For ComfyUI's single-strin
 - Audio/soundscape paragraph (environmental + physical sounds)
 - Music paragraph (instruments + tempo + dynamic changes)
 - For I2VA/Ref2VA: include image references like `<Picture 1>` in the prompt
+  - **Mapping rule**: `@图片1` → `<Picture 1>`, `@图片2` → `<Picture 2>`, etc.
+  - Example: If user says "小男孩用@图片1 小女孩用@图片2", rewrite to "The boy <Picture 1> and the girl <Picture 2>..."
 
 ### Step 2: Establish Session (Cookie Authentication)
 
@@ -447,7 +488,7 @@ Different cloud platforms have different mgat policies:
 ### Session 1: Basic T2VA (5s, 480p)
 
 ```
-User: 提示词：宝宝花露水宣传；ComfyUI：http://...?mgat=xxx；时长：5s
+User: 提示词：宝宝防晒霜宣传；ComfyUI：http://...?mgat=xxx；时长：5s
 AI: [Reads base-en.txt, generates H3 prompt]
     [Reads workflows/t2va.json (0 images = T2VA)]
     [Edits prompt field, sets duration to 5]
@@ -456,42 +497,43 @@ AI: [Reads base-en.txt, generates H3 prompt]
     [Polls /api/history/abc123 with -WebSession $session every 5s]
     [Task completes after 230s]
     [GET /api/view?filename=MiniMax_H3_00025_.mp4 with -WebSession $session]
-    [Writes to output_baby_floral_water_5s_480p.mp4]
-AI: 视频已生成：output_baby_floral_water_5s_480p.mp4 (544 KB, 880x480)
+    [Writes to output_baby_sunscreen_5s_480p.mp4]
+AI: 视频已生成：output_baby_sunscreen_5s_480p.mp4 (544 KB, 880x480)
 ```
 
-### Session 2: T2VA with Resolution (10s, 720p)
+### Session 2: T2VA with Resolution + Aspect Ratio (10s, 720p, 9:16)
 
 ```
-User: 提示词：秋季夏令营介绍；输出：720p 10s；ComfyUI：http://...?mgat=xxx
+User: 提示词：秋季夏令营介绍；输出：720p 9:16 10s；ComfyUI：http://...?mgat=xxx
 AI: [Reads base-en.txt, generates H3 prompt]
     [Reads workflows/t2va.json (0 images = T2VA)]
-    [Edits prompt field, sets duration to 10, megapixels to 0.9]
+    [Edits prompt field, sets duration to 10, megapixels to 0.9, aspect_ratio to "9:16 (Portrait Widescreen)"]
     [Establishes session, POST /api/prompt with -WebSession $session → prompt_id: def456]
     [Polls with -WebSession $session until completed]
     [Downloads video with -WebSession $session]
-AI: 视频已生成：output_camp_10s_720p.mp4 (3.2 MB, 1280x736)
+AI: 视频已生成：output_camp_10s_720p_9x16.mp4 (3.2 MB, 736x1280)
 ```
 
-### Session 3: I2VA with Custom Resolution (Local Path)
+### Session 3: I2VA with @图片引用 (User Uploads in Chat, 1080p 1:1)
 
 ```
-User: 提示词：透明游戏鼠标产品展示；图片：C:\Users\<username>\Desktop\mouse.png；输出：1080p 10s
+User: [Uploads mouse.png in chat] 提示词：透明游戏鼠标产品展示 @图片1；输出：1080p 1:1 10s
 ComfyUI：http://...?mgat=xxx
-AI: [Establishes session]
-    [Reads local file, uploads mouse.png to ComfyUI via -WebSession $session]
+AI: [Detects @图片1 reference, retrieves uploaded image from conversation context]
+    [Establishes session]
+    [Uploads mouse.png to ComfyUI via -WebSession $session]
     [Reads workflows/i2va.json (1 image = I2VA)]
-    [Edits prompt, sets first_frame to mouse.png, megapixels to 2.0]
+    [Edits prompt, sets first_frame to mouse.png, megapixels to 2.0, aspect_ratio to "1:1 (Square)"]
     [POST /api/prompt with -WebSession $session → ...]
-AI: 视频已生成：output_mouse_10s_1080p.mp4 (8.5 MB, 1920x1088)
+AI: 视频已生成：output_mouse_10s_1080p_1x1.mp4 (8.5 MB, 1088x1088)
 ```
 
 ### Session 4: I2VA with Cloud-Uploaded Image (豆包/Doubao)
 
 ```
-User: [上传图片] 提示词：网球场上打羽毛球的女生；输出：720p 8s
+User: [上传图片] 提示词：网球场上打羽毛球的女生 @图片1；输出：720p 8s
 ComfyUI：http://...?mgat=xxx
-AI: [Detects cloud-uploaded image via CDN URL]
+AI: [Detects cloud-uploaded image via @图片1 reference and CDN URL]
     [Downloads image to temp dir: h3_upload_12345.png]
     [Uploads temp file to ComfyUI]
     [Reads workflows/i2va.json (1 image = I2VA)]
@@ -502,7 +544,21 @@ AI: [Detects cloud-uploaded image via CDN URL]
 AI: 视频已生成：output_badminton_girl_8s_720p.mp4 (2.3 MB, 1280x736)
 ```
 
-### Session 5: Ref2VA with Remote URL Images
+### Session 5: Ref2VA with @图片引用 (Multiple Images, 720p 9:16)
+
+```
+User: [Uploads hero.png and villain.png] 提示词：穿红披风的小男孩面对黑色机甲怪兽 @图片1 @图片2
+输出：720p 9:16 8s；ComfyUI：http://...?mgat=xxx
+AI: [Detects @图片1 and @图片2 references, retrieves both uploaded images]
+    [Uploads both to ComfyUI: hero.png, villain.png]
+    [Reads workflows/ref2va.json (2 images = Ref2VA)]
+    [Edits prompt, sets ref_image_0=hero.png, ref_image_1=villain.png, megapixels=0.9, aspect_ratio="9:16 (Portrait Widescreen)"]
+    [Establishes session, POST /api/prompt → ...]
+    [Polls until completion, downloads video]
+AI: 视频已生成：output_boy_vs_monster_8s_720p_9x16.mp4 (3.1 MB, 736x1280)
+```
+
+### Session 6: Ref2VA with Remote URL Images
 
 ```
 User: 提示词：赛博朋克城市夜景；参考图1：https://example.com/char.png；参考图2：https://example.com/scene.png

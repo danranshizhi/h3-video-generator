@@ -7,11 +7,7 @@ A composite skill that auto-routes between T2VA / I2VA / Ref2VA based on user-pr
 ### Install
 
 ```bash
-# From GitHub
 npx skills add danranshizhi/h3-video-generator --yes
-
-# Or from local path (for development)
-npx skills add file:///path/to/h3-video-generator --yes
 ```
 
 Default install paths: `~/.agents/skills/h3-video-generator/`
@@ -21,26 +17,20 @@ Default install paths: `~/.agents/skills/h3-video-generator/`
 After install, restart your Trae/agent IDE. Then in chat, provide:
 
 ```
+# 纯文本生成视频 (T2VA)
 提示词：宝宝防晒霜宣传
+输出：720p 9:16 5s
 ComfyUI地址：http://183.222.230.12:58086?mgat=xxx
-时长：5s
-```
 
-For image-based modes:
-
-```
-提示词：透明游戏鼠标产品展示
-图片：D:\images\mouse.png
+# 上传图片生成视频 (I2VA)
+[上传图片] 提示词：透明游戏鼠标产品展示 @图片1
+输出：1080p 1:1 10s
 ComfyUI地址：http://...?mgat=xxx
-时长：10s
-```
 
-```
-提示词：穿红披风的小男孩面对黑色机甲怪兽
-图片1：D:\images\hero.png  (主角参考)
-图片2：D:\images\villain.png  (反派参考)
+# 多张图片参考生成 (Ref2VA)
+[上传两张图片] 提示词：小男孩用@图片1 小女孩用@图片2 他们开心地在海滩上玩耍
+输出：720p 9:16 8s
 ComfyUI地址：http://...?mgat=xxx
-时长：10s
 ```
 
 ## Mode Routing
